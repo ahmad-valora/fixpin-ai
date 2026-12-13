@@ -73,6 +73,10 @@
       </nav>
 
       <div class="flex items-center gap-2">
+        <button id="pwa-install-btn" class="text-xs sm:text-sm font-semibold px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white flex items-center gap-1.5 shadow-sm transition">
+          <i data-lucide="download" class="w-4 h-4"></i>
+          <span>Install App</span>
+        </button>
         <button id="open-api-modal-btn" class="text-xs sm:text-sm font-medium px-3 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-700 flex items-center gap-1.5 transition">
           <span id="api-status-dot" class="w-2 h-2 rounded-full bg-amber-400"></span>
           <span class="hidden sm:inline">Live AI Key</span>
@@ -918,6 +922,12 @@
     }
 
     // --- Event Listeners ---
+    let deferredInstallPrompt = null;
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredInstallPrompt = e;
+    });
+
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => {
         navigator.serviceWorker.register('/sw.js').catch(() => {});
@@ -936,6 +946,18 @@
       });
 
       document.getElementById('cta-pilot-btn').addEventListener('click', () => switchTab('brands'));
+
+      document.getElementById('pwa-install-btn').addEventListener('click', async () => {
+        if (deferredInstallPrompt) {
+          deferredInstallPrompt.prompt();
+          const choice = await deferredInstallPrompt.userChoice;
+          deferredInstallPrompt = null;
+          if (choice.outcome === 'accepted') showToast('FixPin AI installed!');
+        } else {
+          switchTab('mobile');
+          showToast('Chrome menu (⋮) -> Cast, save, and share -> Install page as app');
+        }
+      });
 
       // Photo upload
       document.getElementById('photo-upload-input').addEventListener('change', (e) => {
