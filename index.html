@@ -3526,5 +3526,53 @@ document.getElementById('pro-ok').onclick = async () => {
     if (el && el.querySelectorAll('input').length === 1) (el.closest('[class*="rounded-2xl"]') || el).style.display = 'none';
   })();
 </script>
+<script>
+// ===== PADDLE (account manzoor hone ke baad bharein) =====
+const PADDLE_TOKEN = '';   // client-side token: live_...
+const PADDLE_MONTH = '';   // price id: pri_...
+const PADDLE_YEAR = '';    // price id: pri_...
+// =========================================================
+(() => {
+  const box = document.getElementById('pro'), msg = document.getElementById('pro-msg');
+  const codeBtn = document.getElementById('pro-ok'), input = document.getElementById('pro-code');
+  async function activate(id) {
+    msg.textContent = 'Checking payment...';
+    for (let n = 0; n < 4; n++) {
+      try {
+        const r = await fetch('/api/verify?id=' + encodeURIComponent(id));
+        const d = await r.json();
+        if (r.ok && d.until > Date.now()) {
+          const p = read('fp-pro');
+          write('fp-pro', { ...p, until: Math.max(d.until, p.until || 0) });
+          msg.textContent = 'Your plan is now active. Save this ID to restore it: ' + id;
+          return;
+        }
+      } catch (e) {}
+      await new Promise(res => setTimeout(res, 3000));
+    }
+    msg.textContent = 'Payment not confirmed yet. Save this ID and apply it later: ' + id;
+  }
+  const manual = codeBtn.onclick;
+  codeBtn.onclick = () => input.value.trim().startsWith('txn_') ? activate(input.value.trim()) : manual();
+  input.placeholder = 'Activation code or txn_ ID';
+  if (!PADDLE_TOKEN) return;
+  const sc = document.createElement('script');
+  sc.src = 'https://cdn.paddle.com/paddle/v2/paddle.js';
+  sc.onload = () => {
+    Paddle.Initialize({ token: PADDLE_TOKEN, eventCallback: (ev) => {
+      if (ev.name === 'checkout.completed') { Paddle.Checkout.close(); box.showModal(); activate(ev.data.transaction_id); }
+    } });
+    [['Buy monthly: $2.99', PADDLE_MONTH], ['Buy yearly: $19.99', PADDLE_YEAR]].forEach(([label, priceId]) => {
+      if (!priceId) return;
+      const b = document.createElement('button');
+      b.type = 'button'; b.textContent = label;
+      b.style.cssText = 'width:100%;background:#15803d;color:#fff;padding:10px;border-radius:10px;margin:4px 0';
+      b.onclick = () => { box.close(); Paddle.Checkout.open({ items: [{ priceId, quantity: 1 }] }); };
+      input.before(b);
+    });
+  };
+  document.head.appendChild(sc);
+})();
+</script>
 </body>
 </html>
