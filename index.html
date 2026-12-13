@@ -3510,66 +3510,72 @@ var qrcode = function() {
   document.getElementById('wa').href = 'https://wa.me/?text=' + encodeURIComponent('Ghar ki cheezon ke masle ke liye FixPin AI: ' + location.origin + location.pathname);
 })();
 </script>
-<dialog id="pro" style="border:0;border-radius:16px;padding:18px;width:92%;max-width:380px">
-<h2 style="font-weight:700;font-size:18px">FixPin AI Plan</h2>
-<p style="margin:8px 0">Free trial: 3 days, 3 AI scans a day. Paid plan removes the app limit (fair use applies). Help guides are always free. We send payment details on WhatsApp and your code after payment is confirmed.</p>
-<p id="pro-info" style="margin:8px 0;font-weight:600"></p>
-<a id="pro-wa" target="_blank" rel="noopener" style="display:none;text-align:center;background:#166534;color:#fff;padding:10px;border-radius:10px">Get the plan on WhatsApp</a>
-<input id="pro-code" placeholder="Activation code" style="width:100%;border:1px solid #cbd5e1;border-radius:8px;padding:10px;margin:10px 0">
-<button type="button" id="pro-ok" style="width:100%;background:#4338ca;color:#fff;padding:10px;border-radius:10px">Apply code</button>
-<p id="pro-msg" style="margin:8px 0;font-size:13px"></p>
-<button type="button" id="pro-close" style="width:100%;padding:10px">Close</button>
-<p style="font-size:12px;text-align:center"><a href="legal.html">Privacy, Terms and Refunds</a></p>
+<dialog id="pro" class="rounded-2xl p-6 max-w-sm w-[92vw] shadow-2xl border border-slate-200 backdrop:bg-slate-900/50">
+  <div class="flex items-start justify-between gap-3 mb-3">
+    <div>
+      <h2 id="pro-title" class="text-lg font-bold text-slate-900">FixPin AI Pro</h2>
+      <p id="pro-info" class="text-xs text-slate-500 mt-0.5">3 free AI scans included. Upgrade for unlimited scans.</p>
+    </div>
+    <button type="button" id="pro-close" class="text-slate-400 hover:text-slate-600 text-lg leading-none px-1">&times;</button>
+  </div>
+
+  <div id="pro-plans" class="space-y-2.5 mt-4">
+    <button type="button" id="pro-buy-month" onclick="startPaddleCheckout('month')" class="w-full py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold flex items-center justify-between transition">
+      <span>Monthly Pro</span>
+      <span>$2.99 / mo</span>
+    </button>
+    <button type="button" id="pro-buy-year" onclick="startPaddleCheckout('year')" class="w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold flex items-center justify-between transition">
+      <span>Yearly Pro <span class="text-[11px] font-medium opacity-90">(Save 44%)</span></span>
+      <span>$19.99 / yr</span>
+    </button>
+  </div>
+
+  <p id="pro-msg" class="text-xs text-slate-600 mt-3 min-h-[1rem]"></p>
+  <p class="text-[11px] text-center text-slate-400 mt-3"><a href="legal.html" class="hover:underline">Privacy, Terms and Refunds</a></p>
 </dialog>
 <script>
-// ===== APNI MALOOMAT YAHAN LIKHEIN =====
 const MY_WHATSAPP = '923064162585';
-const PRICE = '$2.99 / month or $19.99 / year';
-// =======================================
-const YEAR_HASHES = ['4ecf702e13669f9a9277eeb531d736e20c937f56e91b42e98df6f7118d30cb84','fae8fbc4935ea9147a9c0f4a6b3abb3ddb020c389fa1df18b7d7183e38960836','af4d164d4b881691aacb71109d3d59431584a7275457264a0dc94e647b2c6272','044508a55bf9f2a9e939e109f46d0eb109bb5d621b351f30ae964cc1e08a68cc','4e761bffbecdef7c67713977da156c3f77c545fba1db526f09f44ac3d47a57c5'];
-const PRO_HASHES = ['7cbe2698d194dad5925234157696bce4ef6dae2b402db809e4b9296176860cdd','ffb7cca0ab50612a1f8e1dada368d0d542cabe2df5e6c76c905ed2e5bbd3abbf','a890312d0e3d838231d8e40252c703fb9977599b39f3b1a26af2b6eb5ab9dbdd','91945a0aa7a7c35c85eb18cb43308407d6ff1c7e8bc2a914c006975d27217870','9731c74dd81a6f66ed05a3fe67af800313008eb4aca98cfc8571b51ae70c2ec0','a208f19fbe14c7b96b70858a223e02c195727f775889aff12eef2fb372312a9e','ff3edd3efcd8c16155d073b7d04078d3d48832e9666b346c7ae595b82b8cf91c','0d0f456772a01aa26a8f8ef1427512ca880595afe5e283270ab1c108dd95381d','37f172639ca48ebfb0aa3a7bb45734bfd2f1dfc89a24e44d08e3ceae0b98dbb8','eec6e06d62bb6cc9b0c26cc1ffd44e30fd39707cebb2b22683ddf49145092b08'];
 const read = (k) => { try { return JSON.parse(localStorage.getItem(k)) || {}; } catch (e) { return {}; } };
 const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
-const today = () => new Date().toDateString();
-function canScan() {
-  if (read('fp-pro').until > Date.now()) return true;
-  const t = read('fp-trial').start;
-  if (t && Date.now() - t >= 3 * 864e5) return false;
-  const u = read('fp-use');
-  return u.day !== today() || u.n < 3;
-}
-function countScan() {
-  if (!read('fp-trial').start) write('fp-trial', { start: Date.now() });
-  const u = read('fp-use');
-  write('fp-use', { day: today(), n: u.day === today() ? u.n + 1 : 1 });
-}
-function openPro() {
-  const t = read('fp-trial').start;
-  const pro = read('fp-pro').until > Date.now();
-  document.querySelector('#pro h2').textContent = pro ? 'Your plan is active' : (t && Date.now() - t >= 3 * 864e5) ? 'Your 3-day free trial has ended' : canScan() ? '3-day free trial: 3 AI scans a day' : "You have used today's 3 free scans";
-  const ready = MY_WHATSAPP && PRICE;
-  document.getElementById('pro-info').textContent = ready ? 'Plan: ' + PRICE : 'Paid plan coming soon.';
-  const a = document.getElementById('pro-wa');
-  a.style.display = ready ? 'block' : 'none';
-  a.href = 'https://wa.me/' + MY_WHATSAPP + '?text=' + encodeURIComponent('I want the FixPin AI plan');
-  document.getElementById('pro').showModal();
+function countScan() {}
+async function openPro() {
+  const box = document.getElementById('pro');
+  const title = document.getElementById('pro-title');
+  const info = document.getElementById('pro-info');
+  const plans = document.getElementById('pro-plans');
+  const msg = document.getElementById('pro-msg');
+  msg.textContent = '';
+  title.textContent = 'Upgrade to FixPin AI Pro';
+  info.textContent = '3 free AI scans included. Upgrade for unlimited scans.';
+  plans.classList.remove('hidden');
+
+  if (window.sb) {
+    try {
+      const { data: { session } } = await window.sb.auth.getSession();
+      if (session?.user) {
+        const { data: profile } = await window.sb
+          .from('profiles')
+          .select('is_pro, scans_used')
+          .eq('id', session.user.id)
+          .single();
+        if (profile?.is_pro) {
+          title.textContent = 'Your Pro Plan is Active';
+          info.textContent = 'Unlimited AI device scans unlocked on your account.';
+          plans.classList.add('hidden');
+        } else if (typeof profile?.scans_used === 'number') {
+          const left = Math.max(0, 3 - profile.scans_used);
+          info.textContent = `Free plan: ${profile.scans_used}/3 scans used (${left} left).`;
+        }
+      }
+    } catch (e) {}
+  }
+  box.showModal();
 }
 function sendPilot(text) {
   if (!MY_WHATSAPP) { alert('This form is not available yet.'); return; }
   location.href = 'https://wa.me/' + MY_WHATSAPP + '?text=' + encodeURIComponent('FixPin pilot: ' + text);
 }
 document.getElementById('pro-close').onclick = () => document.getElementById('pro').close();
-document.getElementById('pro-ok').onclick = async () => {
-  const code = document.getElementById('pro-code').value.trim().toUpperCase();
-  const msg = document.getElementById('pro-msg');
-  const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(code));
-  const hex = [...new Uint8Array(bytes)].map(b => b.toString(16).padStart(2, '0')).join('');
-  const p = read('fp-pro');
-  const used = p.used || [];
-  if (!(PRO_HASHES.includes(hex) || YEAR_HASHES.includes(hex)) || used.includes(hex)) { msg.textContent = 'Code is wrong or already used.'; return; }
-  write('fp-pro', { until: Math.max(Date.now(), p.until || 0) + (YEAR_HASHES.includes(hex) ? 365 : 30) * 864e5, used: [...used, hex] });
-  msg.textContent = 'Your plan is now active.';
-};
 </script>
 <script>
 (() => {
@@ -3603,51 +3609,98 @@ document.getElementById('pro-ok').onclick = async () => {
   })();
 </script>
 <script>
-// ===== PADDLE (account manzoor hone ke baad bharein) =====
+// ===== PADDLE (account approve hone ke baad yahan keys paste karein) =====
 const PADDLE_TOKEN = '';   // client-side token: live_...
-const PADDLE_MONTH = '';   // price id: pri_...
-const PADDLE_YEAR = '';    // price id: pri_...
-// =========================================================
-(() => {
-  const box = document.getElementById('pro'), msg = document.getElementById('pro-msg');
-  const codeBtn = document.getElementById('pro-ok'), input = document.getElementById('pro-code');
-  async function activate(id) {
-    msg.textContent = 'Checking payment...';
-    for (let n = 0; n < 4; n++) {
+const PADDLE_MONTH = '';   // monthly price id: pri_...
+const PADDLE_YEAR = '';    // yearly price id: pri_...
+// =========================================================================
+(function () {
+  let paddleReady = false;
+  let paddleInitPromise = null;
+
+  function loadPaddle() {
+    if (paddleReady && window.Paddle) return Promise.resolve(true);
+    if (!PADDLE_TOKEN) return Promise.resolve(false);
+    if (paddleInitPromise) return paddleInitPromise;
+    paddleInitPromise = new Promise((resolve) => {
+      const sc = document.createElement('script');
+      sc.src = 'https://cdn.paddle.com/paddle/v2/paddle.js';
+      sc.onload = () => {
+        if (!window.Paddle) { resolve(false); return; }
+        window.Paddle.Initialize({
+          token: PADDLE_TOKEN,
+          eventCallback: async (ev) => {
+            if (ev.name === 'checkout.completed') {
+              await pollProActivation();
+            }
+          }
+        });
+        paddleReady = true;
+        resolve(true);
+      };
+      sc.onerror = () => resolve(false);
+      document.head.appendChild(sc);
+    });
+    return paddleInitPromise;
+  }
+
+  async function pollProActivation() {
+    const box = document.getElementById('pro');
+    const msg = document.getElementById('pro-msg');
+    if (box && !box.open) box.showModal();
+    if (msg) msg.textContent = 'Payment received! Activating your Pro plan...';
+    if (!window.sb) return;
+    const { data: { session } } = await window.sb.auth.getSession();
+    if (!session?.user) return;
+    for (let i = 0; i < 6; i++) {
       try {
-        const r = await fetch('/api/verify?id=' + encodeURIComponent(id));
-        const d = await r.json();
-        if (r.ok && d.until > Date.now()) {
-          const p = read('fp-pro');
-          write('fp-pro', { ...p, until: Math.max(d.until, p.until || 0) });
-          msg.textContent = 'Your plan is now active. Save this ID to restore it: ' + id;
+        const { data: profile } = await window.sb
+          .from('profiles')
+          .select('is_pro')
+          .eq('id', session.user.id)
+          .single();
+        if (profile?.is_pro) {
+          await openPro();
+          showToast('Pro Plan Activated! Unlimited scans unlocked.');
           return;
         }
       } catch (e) {}
-      await new Promise(res => setTimeout(res, 3000));
+      await new Promise(r => setTimeout(r, 2000));
     }
-    msg.textContent = 'Payment not confirmed yet. Save this ID and apply it later: ' + id;
+    if (msg) msg.textContent = 'Payment complete! Refresh in a few seconds if Pro status has not updated yet.';
   }
-  const manual = codeBtn.onclick;
-  codeBtn.onclick = () => input.value.trim().startsWith('txn_') ? activate(input.value.trim()) : manual();
-  input.placeholder = 'Activation code or txn_ ID';
-  if (!PADDLE_TOKEN) return;
-  const sc = document.createElement('script');
-  sc.src = 'https://cdn.paddle.com/paddle/v2/paddle.js';
-  sc.onload = () => {
-    Paddle.Initialize({ token: PADDLE_TOKEN, eventCallback: (ev) => {
-      if (ev.name === 'checkout.completed') { Paddle.Checkout.close(); box.showModal(); activate(ev.data.transaction_id); }
-    } });
-    [['Buy monthly: $2.99', PADDLE_MONTH], ['Buy yearly: $19.99', PADDLE_YEAR]].forEach(([label, priceId]) => {
-      if (!priceId) return;
-      const b = document.createElement('button');
-      b.type = 'button'; b.textContent = label;
-      b.style.cssText = 'width:100%;background:#15803d;color:#fff;padding:10px;border-radius:10px;margin:4px 0';
-      b.onclick = () => { box.close(); Paddle.Checkout.open({ items: [{ priceId, quantity: 1 }] }); };
-      input.before(b);
+
+  window.startPaddleCheckout = async function (plan) {
+    const msg = document.getElementById('pro-msg');
+    if (!window.sb) {
+      showToast('Auth is not configured yet.');
+      return;
+    }
+    const { data: { session } } = await window.sb.auth.getSession();
+    if (!session || !session.user) {
+      document.getElementById('pro').close();
+      showToast('Please sign in first to upgrade.');
+      openAuthModal();
+      return;
+    }
+    const priceId = plan === 'year' ? PADDLE_YEAR : PADDLE_MONTH;
+    if (!PADDLE_TOKEN || !priceId) {
+      msg.textContent = 'Online checkout is being activated. Add Paddle keys in index.html once approved.';
+      return;
+    }
+    msg.textContent = 'Opening secure checkout...';
+    const ok = await loadPaddle();
+    if (!ok) {
+      msg.textContent = 'Could not load checkout. Please try again.';
+      return;
+    }
+    document.getElementById('pro').close();
+    window.Paddle.Checkout.open({
+      items: [{ priceId, quantity: 1 }],
+      customer: session.user.email ? { email: session.user.email } : undefined,
+      customData: { user_id: session.user.id }
     });
   };
-  document.head.appendChild(sc);
 })();
 </script>
 
