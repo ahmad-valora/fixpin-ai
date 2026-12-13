@@ -77,6 +77,7 @@
           <i data-lucide="download" class="w-4 h-4"></i>
           <span>Install App</span>
         </button>
+        <button type="button" onclick="openPro()" class="text-xs sm:text-sm font-semibold px-3 py-1.5 rounded-lg border border-slate-200 text-slate-700">Plan</button>
         <button id="open-api-modal-btn" class="text-xs sm:text-sm font-medium px-3 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-700 flex items-center gap-1.5 transition">
           <span id="api-status-dot" class="w-2 h-2 rounded-full bg-amber-400"></span>
           <span class="hidden sm:inline">Live AI Key</span>
@@ -811,7 +812,7 @@
         activeCaseId = newId;
         activePinIndex = 0;
         renderScanner();
-        showToast(analyzed ? 'Live AI visual pins generated!' : 'Photo loaded! Add AI key for auto-diagnosis.');
+        showToast(analyzed ? 'Live AI visual pins generated!' : 'AI scan abhi available nahi. Sample steps dikhaye gaye hain.');
       };
       reader.readAsDataURL(file);
     }
@@ -3434,8 +3435,8 @@ var qrcode = function() {
 })();
 </script>
 <dialog id="pro" style="border:0;border-radius:16px;padding:18px;width:92%;max-width:380px">
-<h2 style="font-weight:700;font-size:18px">Aaj ke 3 free AI scan poore ho gaye</h2>
-<p style="margin:8px 0">Kal dobara free milenge. Urdu madad hamesha free hai.</p>
+<h2 style="font-weight:700;font-size:18px">FixPin AI Plan</h2>
+<p style="margin:8px 0">Trial: 3 din, rozana 3 scan. Plan: unlimited scan. Madad section hamesha free hai. Payment ka tareeqa WhatsApp par milega; code payment confirm hone ke baad.</p>
 <p id="pro-info" style="margin:8px 0;font-weight:600"></p>
 <a id="pro-wa" target="_blank" rel="noopener" style="display:none;text-align:center;background:#166534;color:#fff;padding:10px;border-radius:10px">WhatsApp par plan lein</a>
 <input id="pro-code" placeholder="Activation code" style="width:100%;border:1px solid #cbd5e1;border-radius:8px;padding:10px;margin:10px 0">
@@ -3445,8 +3446,8 @@ var qrcode = function() {
 </dialog>
 <script>
 // ===== APNI MALOOMAT YAHAN LIKHEIN =====
-const MY_WHATSAPP = '';   // misal: 92300XXXXXXX
-const PRICE = '';         // misal: Rs 200 / 30 din
+const MY_WHATSAPP = '923064162585';
+const PRICE = 'Rs 200 / 30 din';   // price yahan badlein
 // =======================================
 const PRO_HASHES = ['7cbe2698d194dad5925234157696bce4ef6dae2b402db809e4b9296176860cdd','ffb7cca0ab50612a1f8e1dada368d0d542cabe2df5e6c76c905ed2e5bbd3abbf','a890312d0e3d838231d8e40252c703fb9977599b39f3b1a26af2b6eb5ab9dbdd','91945a0aa7a7c35c85eb18cb43308407d6ff1c7e8bc2a914c006975d27217870','9731c74dd81a6f66ed05a3fe67af800313008eb4aca98cfc8571b51ae70c2ec0','a208f19fbe14c7b96b70858a223e02c195727f775889aff12eef2fb372312a9e','ff3edd3efcd8c16155d073b7d04078d3d48832e9666b346c7ae595b82b8cf91c','0d0f456772a01aa26a8f8ef1427512ca880595afe5e283270ab1c108dd95381d','37f172639ca48ebfb0aa3a7bb45734bfd2f1dfc89a24e44d08e3ceae0b98dbb8','eec6e06d62bb6cc9b0c26cc1ffd44e30fd39707cebb2b22683ddf49145092b08'];
 const read = (k) => { try { return JSON.parse(localStorage.getItem(k)) || {}; } catch (e) { return {}; } };
@@ -3454,14 +3455,20 @@ const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } ca
 const today = () => new Date().toDateString();
 function canScan() {
   if (read('fp-pro').until > Date.now()) return true;
+  const t = read('fp-trial').start;
+  if (t && Date.now() - t >= 3 * 864e5) return false;
   const u = read('fp-use');
   return u.day !== today() || u.n < 3;
 }
 function countScan() {
+  if (!read('fp-trial').start) write('fp-trial', { start: Date.now() });
   const u = read('fp-use');
   write('fp-use', { day: today(), n: u.day === today() ? u.n + 1 : 1 });
 }
 function openPro() {
+  const t = read('fp-trial').start;
+  const pro = read('fp-pro').until > Date.now();
+  document.querySelector('#pro h2').textContent = pro ? 'Aap ka plan chalu hai' : (t && Date.now() - t >= 3 * 864e5) ? '3 din ka free trial khatam ho gaya' : canScan() ? '3 din free trial: rozana 3 AI scan' : 'Aaj ke 3 free AI scan poore ho gaye';
   const ready = MY_WHATSAPP && PRICE;
   document.getElementById('pro-info').textContent = ready ? 'Unlimited plan: ' + PRICE : 'Paid plan jald aa raha hai.';
   const a = document.getElementById('pro-wa');
@@ -3507,6 +3514,15 @@ document.getElementById('pro-ok').onclick = async () => {
   show(sel.value);
   sel.onchange = () => { show(sel.value); try { localStorage.setItem('fp-lang', sel.value); } catch (e) {} };
 })();
+</script>
+<style>#open-api-modal-btn{display:none!important}</style>
+<script>
+  (() => {
+    const b = document.getElementById('save-api-inline-btn');
+    let el = b && b.parentElement;
+    while (el && !el.querySelector('input')) el = el.parentElement;
+    if (el && el.querySelectorAll('input').length === 1) (el.closest('[class*="rounded-2xl"]') || el).style.display = 'none';
+  })();
 </script>
 </body>
 </html>
