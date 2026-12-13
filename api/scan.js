@@ -1,7 +1,16 @@
+const hits = new Map(); // best-effort limit, resets when the server restarts
+
 export default async function handler(req, res) {
   if (req.method !== 'POST') {
     return res.status(405).json({ error: 'Method not allowed' });
   }
+
+  const ip = String(req.headers['x-real-ip'] || req.headers['x-forwarded-for'] || 'unknown').split(',')[0];
+  const key = ip + new Date().toISOString().slice(0, 10);
+  const used = hits.get(key) || 0;
+  if (used >= 20) return res.status(429).json({ error: 'Daily limit reached' });
+  if (hits.size > 5000) hits.clear();
+  hits.set(key, used + 1);
 
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
@@ -25,7 +34,7 @@ export default async function handler(req, res) {
           contents: [
             {
               parts: [
-                { text: prompt },
+                { text: prompt + ' Write all text values in the language with code ' + (/^[a-zA-Z-]{2,12}$/.test(req.query?.lang) ? req.query.lang : 'en') + '.' },
                 { inline_data: { mime_type: mimeType || 'image/jpeg', data: imageBase64 } }
               ]
             }
