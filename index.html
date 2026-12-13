@@ -29,6 +29,7 @@
     .no-scrollbar::-webkit-scrollbar { display: none; }
     .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
   </style>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body class="bg-slate-50 text-slate-900 antialiased pb-20 md:pb-8">
 
@@ -78,6 +79,10 @@
           <span>Install App</span>
         </button>
         <button type="button" onclick="openPro()" class="text-xs sm:text-sm font-semibold px-3 py-1.5 rounded-lg border border-slate-200 text-slate-700">Plan</button>
+        <button type="button" id="auth-btn" onclick="openAuthModal()" class="text-xs sm:text-sm font-semibold px-3 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 flex items-center gap-1.5 transition">
+          <i data-lucide="user" class="w-4 h-4"></i>
+          <span id="auth-btn-label">Login</span>
+        </button>
         <button id="open-api-modal-btn" class="text-xs sm:text-sm font-medium px-3 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-700 flex items-center gap-1.5 transition">
           <span id="api-status-dot" class="w-2 h-2 rounded-full bg-amber-400"></span>
           <span class="hidden sm:inline">Live AI Key</span>
@@ -726,8 +731,19 @@
 
     // --- Live Photo Upload + Gemini Vision ---
     async function handlePhotoUpload(file) {
-      if (!canScan()) { document.getElementById('photo-upload-input').value = ''; openPro(); return; }
       if (!file) return;
+      if (!window.sb) {
+        document.getElementById('photo-upload-input').value = '';
+        showToast('Supabase Anon Key not configured yet.');
+        return;
+      }
+      const { data: { session } } = await window.sb.auth.getSession();
+      if (!session || !session.access_token) {
+        document.getElementById('photo-upload-input').value = '';
+        showToast('Please sign in first to scan your device.');
+        openAuthModal();
+        return;
+      }
       const reader = new FileReader();
       reader.onload = async (ev) => {
         const dataUrl = ev.target.result;
@@ -742,18 +758,45 @@
 
         const apiKey = getApiKey();
         let analyzed = null;
+        let scansRemaining = null;
 
         // 1. Try secure Vercel serverless backend (/api/scan) first
         try {
-          const backendRes = await fetch('/api/scan?lang=' + encodeURIComponent(navigator.language), {
+          const backendRes = await fetch('https://fixpin-ai-live-xqi2.vercel.app/api/scan?lang=' + encodeURIComponent(navigator.language), {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: {
+              'Content-Type': 'application/json',
+              'Authorization': 'Bearer ' + session.access_token
+            },
             body: JSON.stringify({ imageBase64: base64Data, mimeType })
           });
+          if (backendRes.status === 401) {
+            overlay.classList.add('hidden');
+            document.getElementById('photo-upload-input').value = '';
+            showToast('Session expired. Please sign in again.');
+            openAuthModal();
+            return;
+          }
+          if (backendRes.status === 402) {
+            overlay.classList.add('hidden');
+            document.getElementById('photo-upload-input').value = '';
+            showToast('Free scan limit reached (3/3). Upgrade to Pro to continue.');
+            openPro();
+            return;
+          }
+          if (backendRes.status === 429) {
+            overlay.classList.add('hidden');
+            document.getElementById('photo-upload-input').value = '';
+            showToast('Daily scan limit reached. Please try again tomorrow.');
+            return;
+          }
           if (backendRes.ok) {
             const backendJson = await backendRes.json();
             if (backendJson && Array.isArray(backendJson.pins) && backendJson.pins.length) {
               analyzed = backendJson;
+              if (typeof backendJson.scansRemaining === 'number') {
+                scansRemaining = backendJson.scansRemaining;
+              }
             }
           }
         } catch (err) {
@@ -812,7 +855,7 @@
         activeCaseId = newId;
         activePinIndex = 0;
         renderScanner();
-        showToast(analyzed ? 'Live AI visual pins generated!' : 'AI scan is not available right now. Showing sample steps.');
+        showToast(analyzed ? (scansRemaining !== null ? `Live AI visual pins generated! (${scansRemaining} free scans left)` : 'Live AI visual pins generated!') : 'AI scan is not available right now. Showing sample steps.');
       };
       reader.readAsDataURL(file);
     }
@@ -3572,6 +3615,125 @@ const PADDLE_YEAR = '';    // price id: pri_...
     });
   };
   document.head.appendChild(sc);
+})();
+</script>
+
+<!-- Supabase Auth Modal -->
+<dialog id="auth-modal" class="rounded-2xl p-6 max-w-sm w-[92vw] shadow-2xl border border-slate-200 backdrop:bg-slate-900/50">
+  <div class="flex items-start justify-between gap-3 mb-4">
+    <div>
+      <h2 class="text-lg font-bold text-slate-900">Sign in to FixPin AI</h2>
+      <p class="text-xs text-slate-500 mt-0.5">Get 3 free AI scans. Sign in with Google or email.</p>
+    </div>
+    <button type="button" onclick="document.getElementById('auth-modal').close()" class="text-slate-400 hover:text-slate-600 text-lg leading-none px-1">&times;</button>
+  </div>
+
+  <div id="auth-signed-out" class="space-y-3">
+    <button type="button" onclick="signInWithGoogle()" class="w-full py-2.5 px-4 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-800 text-sm font-semibold flex items-center justify-center gap-2 transition">
+      <svg class="w-4 h-4" viewBox="0 0 24 24"><path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"/><path fill="#34A853" d="M12 24c3.3 0 6.08-1.09 8.1-2.96l-3.88-3.05c-1.1.74-2.51 1.18-4.22 1.18-3.24 0-5.99-2.19-6.97-5.13H1.04v3.14C3.05 21.18 7.21 24 12 24Z"/><path fill="#FBBC05" d="M5.03 14.04c-.25-.74-.39-1.54-.39-2.36 0-.82.14-1.62.39-2.36V6.18H1.04C.38 7.5 0 8.98 0 10.68c0 1.7.38 3.18 1.04 4.5l3.99-3.14Z"/><path fill="#EA4335" d="M12 4.75c1.79 0 3.4.62 4.67 1.83l3.5-3.5C18.07 1.19 15.3 0 12 0 7.21 0 3.05 2.82 1.04 6.82l3.99 3.14c.98-2.94 3.73-5.21 6.97-5.21Z"/></svg>
+      Continue with Google
+    </button>
+
+    <div class="flex items-center gap-2 text-[11px] text-slate-400 uppercase tracking-wider">
+      <div class="h-px bg-slate-200 flex-1"></div>
+      <span>or email link</span>
+      <div class="h-px bg-slate-200 flex-1"></div>
+    </div>
+
+    <input id="auth-email" type="email" placeholder="you@example.com" class="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+    <button type="button" onclick="signInWithEmail()" class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold transition">Send Magic Link</button>
+    <p id="auth-msg" class="text-xs text-slate-600 min-h-[1rem]"></p>
+  </div>
+
+  <div id="auth-signed-in" class="hidden space-y-3">
+    <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
+      <div class="text-[11px] text-slate-500 uppercase tracking-wider font-semibold">Signed in as</div>
+      <div id="auth-user-email" class="text-sm font-semibold text-slate-900 truncate mt-0.5"></div>
+    </div>
+    <button type="button" onclick="signOutUser()" class="w-full py-2.5 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-sm font-semibold transition">Sign Out</button>
+  </div>
+</dialog>
+
+<script>
+(function () {
+  const SUPABASE_URL = 'https://wcmqtoskmmhsmgrxssbf.supabase.co';
+  const SUPABASE_ANON_KEY = 'sb_publishable_s1i9D1GxNqZOEAjw4QIIgQ_8i9jt1yo';
+
+  window.sb = (window.supabase && Boolean(SUPABASE_ANON_KEY))
+    ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
+    : null;
+
+  function updateAuthUI(session) {
+    const label = document.getElementById('auth-btn-label');
+    const signedOut = document.getElementById('auth-signed-out');
+    const signedIn = document.getElementById('auth-signed-in');
+    const userEmail = document.getElementById('auth-user-email');
+    if (session && session.user) {
+      if (label) label.textContent = session.user.email ? session.user.email.split('@')[0].slice(0, 12) : 'Account';
+      if (signedOut) signedOut.classList.add('hidden');
+      if (signedIn) signedIn.classList.remove('hidden');
+      if (userEmail) userEmail.textContent = session.user.email || 'Signed in';
+    } else {
+      if (label) label.textContent = 'Login';
+      if (signedOut) signedOut.classList.remove('hidden');
+      if (signedIn) signedIn.classList.add('hidden');
+      if (userEmail) userEmail.textContent = '';
+    }
+  }
+
+  window.openAuthModal = async function () {
+    if (!window.sb) {
+      showToast('Paste your Supabase Anon Key in index.html first.');
+      return;
+    }
+    const { data: { session } } = await window.sb.auth.getSession();
+    updateAuthUI(session);
+    const msg = document.getElementById('auth-msg');
+    if (msg) msg.textContent = '';
+    document.getElementById('auth-modal').showModal();
+  };
+
+  window.signInWithGoogle = async function () {
+    if (!window.sb) return;
+    const redirectTo = window.location.origin + window.location.pathname;
+    const { error } = await window.sb.auth.signInWithOAuth({
+      provider: 'google',
+      options: { redirectTo }
+    });
+    if (error) {
+      document.getElementById('auth-msg').textContent = error.message;
+    }
+  };
+
+  window.signInWithEmail = async function () {
+    if (!window.sb) return;
+    const email = (document.getElementById('auth-email').value || '').trim();
+    const msg = document.getElementById('auth-msg');
+    if (!email) {
+      msg.textContent = 'Please enter your email address.';
+      return;
+    }
+    msg.textContent = 'Sending magic link...';
+    const redirectTo = window.location.origin + window.location.pathname;
+    const { error } = await window.sb.auth.signInWithOtp({
+      email,
+      options: { emailRedirectTo: redirectTo }
+    });
+    msg.textContent = error ? error.message : 'Magic link sent! Check your email inbox.';
+  };
+
+  window.signOutUser = async function () {
+    if (!window.sb) return;
+    await window.sb.auth.signOut();
+    updateAuthUI(null);
+    document.getElementById('auth-modal').close();
+    showToast('Signed out.');
+  };
+
+  if (window.sb) {
+    window.sb.auth.getSession().then(({ data: { session } }) => updateAuthUI(session));
+    window.sb.auth.onAuthStateChange((_event, session) => updateAuthUI(session));
+  }
 })();
 </script>
 </body>
