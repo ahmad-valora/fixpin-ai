@@ -394,7 +394,7 @@
           </div>
         </div>
 
-        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+        <div class="hidden bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
           <div class="flex items-center gap-2.5">
             <div class="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
               <i data-lucide="key-round" class="w-5 h-5"></i>
@@ -729,6 +729,35 @@
       });
     }
 
+    function compressImageFile(file, maxDim = 1280, quality = 0.82) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error('Could not read image'));
+        reader.onload = (ev) => {
+          const rawUrl = ev.target.result;
+          const img = new Image();
+          img.onload = () => {
+            let w = img.width;
+            let h = img.height;
+            if (w > maxDim || h > maxDim) {
+              if (w >= h) { h = Math.round((h * maxDim) / w); w = maxDim; }
+              else { w = Math.round((w * maxDim) / h); h = maxDim; }
+            }
+            const canvas = document.createElement('canvas');
+            canvas.width = w;
+            canvas.height = h;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, w, h);
+            const compressedUrl = canvas.toDataURL('image/jpeg', quality);
+            resolve({ dataUrl: compressedUrl, mimeType: 'image/jpeg' });
+          };
+          img.onerror = () => resolve({ dataUrl: rawUrl, mimeType: file.type || 'image/jpeg' });
+          img.src = rawUrl;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
     // --- Live Photo Upload + Gemini Vision ---
     async function handlePhotoUpload(file) {
       if (!file) return;
@@ -744,11 +773,9 @@
         openAuthModal();
         return;
       }
-      const reader = new FileReader();
-      reader.onload = async (ev) => {
-        const dataUrl = ev.target.result;
+      try {
+        const { dataUrl, mimeType } = await compressImageFile(file);
         const base64Data = dataUrl.split(',')[1];
-        const mimeType = file.type || 'image/jpeg';
 
         // Create new scan case immediately
         const newId = 'user-scan-' + Date.now();
@@ -759,6 +786,7 @@
         const apiKey = getApiKey();
         let analyzed = null;
         let scansRemaining = null;
+        let backendErrorMsg = '';
 
         // 1. Try secure Vercel serverless backend (/api/scan) first
         try {
@@ -790,17 +818,19 @@
             showToast('Daily scan limit reached. Please try again tomorrow.');
             return;
           }
-          if (backendRes.ok) {
-            const backendJson = await backendRes.json();
-            if (backendJson && Array.isArray(backendJson.pins) && backendJson.pins.length) {
-              analyzed = backendJson;
-              if (typeof backendJson.scansRemaining === 'number') {
-                scansRemaining = backendJson.scansRemaining;
-              }
+          const backendJson = await backendRes.json().catch(() => ({}));
+          if (backendRes.ok && backendJson && Array.isArray(backendJson.pins) && backendJson.pins.length) {
+            analyzed = backendJson;
+            if (typeof backendJson.scansRemaining === 'number') {
+              scansRemaining = backendJson.scansRemaining;
             }
+          } else if (!backendRes.ok) {
+            backendErrorMsg = backendJson?.error || ('Server error ' + backendRes.status);
+            console.warn('Backend /api/scan error:', backendErrorMsg);
           }
         } catch (err) {
-          console.warn('Backend /api/scan unavailable, checking client key:', err);
+          backendErrorMsg = err?.message || 'Network error';
+          console.warn('Backend /api/scan unavailable:', err);
         }
 
         // 2. Fallback to user-provided Gemini API key if backend not configured
@@ -846,7 +876,7 @@
           views: 'New scan',
           image: dataUrl,
           pins: (analyzed?.pins && analyzed.pins.length) ? analyzed.pins : [
-            { num: 1, x: 45, y: 45, zone: 'Primary Indicator', title: 'Check Status LED / Display', desc: 'Inspect the main indicator or fault code area. Add your free Gemini API key to auto-detect exact faults.' },
+            { num: 1, x: 45, y: 45, zone: 'Primary Indicator', title: 'Check Status LED / Display', desc: 'Inspect the main indicator or fault code area. AI scan could not be completed. Please try again in a moment.' },
             { num: 2, x: 70, y: 65, zone: 'Power & Cables', title: 'Verify Connections', desc: 'Ensure power and data cables are firmly seated with no loose contacts.' }
           ]
         };
@@ -855,9 +885,12 @@
         activeCaseId = newId;
         activePinIndex = 0;
         renderScanner();
-        showToast(analyzed ? (scansRemaining !== null ? `Live AI visual pins generated! (${scansRemaining} free scans left)` : 'Live AI visual pins generated!') : 'AI scan is not available right now. Showing sample steps.');
-      };
-      reader.readAsDataURL(file);
+        showToast(analyzed ? (scansRemaining !== null ? `Live AI visual pins generated! (${scansRemaining} free scans left)` : 'Live AI visual pins generated!') : ('Scan failed: ' + (backendErrorMsg || 'Please try again.')));
+      } catch (err) {
+        const overlay = document.getElementById('scanning-overlay');
+        if (overlay) overlay.classList.add('hidden');
+        showToast('Could not process image: ' + (err?.message || 'Unknown error'));
+      }
     }
 
     // --- Render Public SEO Library ---
